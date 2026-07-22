@@ -1,5 +1,7 @@
 # sml-fuzzy
 
+[![CI](https://github.com/sjqtentacles/sml-fuzzy/actions/workflows/ci.yml/badge.svg)](https://github.com/sjqtentacles/sml-fuzzy/actions/workflows/ci.yml)
+
 Fuzzy string matching in pure Standard ML: Levenshtein and Damerau edit
 distances, a normalized similarity ratio, deterministic best-first ranking, a
 BK-tree index, and classic Soundex. Pure and deterministic — no FFI, threads,
