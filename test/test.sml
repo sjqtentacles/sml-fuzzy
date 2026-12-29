@@ -115,6 +115,47 @@ struct
       val () = checkString "Honeyman" ("H555", Fuzzy.soundex "Honeyman")
       val () = checkString "Robert/Rupert agree"
                  (Fuzzy.soundex "Robert", Fuzzy.soundex "Rupert")
+
+      val () = section "Long strings"
+      (* The full matrix for these has more than 2^31 cells. *)
+      fun rep (c, n) = CharVector.tabulate (n, fn _ => c)
+      val long = rep (#"a", 46340)
+      fun dist f = Int.toString (f ()) handle Overflow => "Overflow" | Size => "Size"
+      val () = checkString "levenshtein of equal long strings"
+                 ("0", dist (fn () => Fuzzy.levenshtein (long, long)))
+      val () = checkString "levenshtein, long common prefix and suffix"
+                 ("3", dist (fn () => Fuzzy.levenshtein (long ^ "kitten" ^ long, long ^ "sitting" ^ long)))
+      val () = checkString "damerau, long common prefix and suffix"
+                 ("1", dist (fn () => Fuzzy.damerau (long ^ "xy" ^ long, long ^ "yx" ^ long)))
+      val () = checkString "one string is a prefix of the other"
+                 ("5", dist (fn () => Fuzzy.levenshtein (long, long ^ "bbbbb")))
+
+      val () = section "Edit distance agrees with the recursive definition"
+      fun slow transpose (a, b) =
+        let
+          fun ch (s, i) = String.sub (s, i - 1)
+          fun d (i, 0) = i
+            | d (0, j) = j
+            | d (i, j) =
+                let
+                  val c = if ch (a, i) = ch (b, j) then 0 else 1
+                  val v = Int.min (d (i - 1, j - 1) + c,
+                                   Int.min (d (i - 1, j) + 1, d (i, j - 1) + 1))
+                in
+                  if transpose andalso i > 1 andalso j > 1
+                     andalso ch (a, i) = ch (b, j - 1) andalso ch (a, i - 1) = ch (b, j)
+                  then Int.min (v, d (i - 2, j - 2) + 1) else v
+                end
+        in d (String.size a, String.size b) end
+      fun words 0 = [""]
+        | words n =
+            let val shorter = words (n - 1)
+            in "" :: List.concat (map (fn w => ["a" ^ w, "b" ^ w, "c" ^ w]) shorter) end
+      val ws = words 3
+      fun agrees (fast, transpose) =
+        List.all (fn a => List.all (fn b => fast (a, b) = slow transpose (a, b)) ws) ws
+      val () = check "levenshtein, all words up to length 3" (agrees (Fuzzy.levenshtein, false))
+      val () = check "damerau, all words up to length 3" (agrees (Fuzzy.damerau, true))
     in
       ()
     end
