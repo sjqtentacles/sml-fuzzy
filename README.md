@@ -114,7 +114,7 @@ lib/github.com/sjqtentacles/sml-fuzzy/
   fuzzy.mlb        public basis
 test/
   harness.sml  shared assertion harness
-  test.sml     TDD suite (45 checks)
+  test.sml     TDD suite (51 checks)
   entry.sml / main.sml
 examples/demo.sml  dependency-free fuzzy finder
 tools/polybuild    Poly/ML build wrapper
@@ -122,7 +122,7 @@ tools/polybuild    Poly/ML build wrapper
 
 ## Tests
 
-45 deterministic checks covering Levenshtein and Damerau (optimal string
+51 deterministic checks covering Levenshtein and Damerau (optimal string
 alignment) distances, the similarity ratio, Jaro / Jaro-Winkler similarity
 against canonical published vectors, stable best-first ranking, BK-tree
 retrieval within an edit-distance bound, and the standard Soundex vectors

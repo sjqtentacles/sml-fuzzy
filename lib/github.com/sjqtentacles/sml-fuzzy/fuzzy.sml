@@ -14,51 +14,63 @@ structure Fuzzy :> FUZZY =
 struct
   fun min3 (a, b, c) = Int.min (a, Int.min (b, c))
 
-  (* Edit-distance DP over two int-indexed vectors of character codes. The
-     [transpose] flag adds the optimal-string-alignment transposition rule. *)
+  (* Edit-distance DP. The [transpose] flag adds the optimal-string-alignment
+     transposition rule. A common prefix and suffix never contribute to either
+     distance, so they are skipped first; only the last three rows of the matrix
+     are kept, so memory is linear in the length of [b]. *)
   fun editDistance transpose (a, b) =
     let
-      val sa = Vector.fromList (map Char.ord (String.explode a))
-      val sb = Vector.fromList (map Char.ord (String.explode b))
-      val m = Vector.length sa
-      val n = Vector.length sb
-      (* d is an (m+1) x (n+1) matrix flattened row-major. *)
-      val d = Array.array ((m + 1) * (n + 1), 0)
-      fun idx (i, j) = i * (n + 1) + j
-      fun get (i, j) = Array.sub (d, idx (i, j))
-      fun set (i, j, v) = Array.update (d, idx (i, j), v)
-      val () = Array.appi (fn (i, _) => set (i, 0, i)) (Array.array (m + 1, 0))
-      val () = Array.appi (fn (j, _) => set (0, j, j)) (Array.array (n + 1, 0))
-      fun fillRow i =
-        if i > m then ()
+      val la = String.size a
+      val lb = String.size b
+      val shorter = Int.min (la, lb)
+      fun prefix i =
+        if i < shorter andalso String.sub (a, i) = String.sub (b, i)
+        then prefix (i + 1) else i
+      val p = prefix 0
+      fun suffix k =
+        if k < shorter - p
+           andalso String.sub (a, la - 1 - k) = String.sub (b, lb - 1 - k)
+        then suffix (k + 1) else k
+      val q = suffix 0
+      val m = la - p - q
+      val n = lb - p - q
+      fun ca i = String.sub (a, p + i - 1)
+      fun cb j = String.sub (b, p + j - 1)
+      (* prev2, prev and cur are rows i-2, i-1 and i. *)
+      fun rows (i, prev2, prev, cur) =
+        if i > m then Array.sub (prev, n)
         else
           let
+            val ai = ca i
             fun fillCol j =
               if j > n then ()
               else
                 let
-                  val ca = Vector.sub (sa, i - 1)
-                  val cb = Vector.sub (sb, j - 1)
-                  val cost = if ca = cb then 0 else 1
-                  val base = min3 ( get (i - 1, j) + 1       (* deletion *)
-                                  , get (i, j - 1) + 1       (* insertion *)
-                                  , get (i - 1, j - 1) + cost (* substitution *) )
+                  val bj = cb j
+                  val cost = if ai = bj then 0 else 1
+                  val base = min3 ( Array.sub (prev, j) + 1       (* deletion *)
+                                  , Array.sub (cur, j - 1) + 1    (* insertion *)
+                                  , Array.sub (prev, j - 1) + cost (* substitution *) )
                   val v =
                     if transpose
                        andalso i > 1 andalso j > 1
-                       andalso ca = Vector.sub (sb, j - 2)
-                       andalso Vector.sub (sa, i - 2) = cb
-                    then Int.min (base, get (i - 2, j - 2) + 1)
+                       andalso ai = cb (j - 1)
+                       andalso ca (i - 1) = bj
+                    then Int.min (base, Array.sub (prev2, j - 2) + 1)
                     else base
                 in
-                  set (i, j, v); fillCol (j + 1)
+                  Array.update (cur, j, v); fillCol (j + 1)
                 end
           in
-            fillCol 1; fillRow (i + 1)
+            Array.update (cur, 0, i);
+            fillCol 1;
+            rows (i + 1, prev, cur, prev2)
           end
-      val () = fillRow 1
     in
-      get (m, n)
+      if m = 0 then n
+      else if n = 0 then m
+      else rows (1, Array.array (n + 1, 0), Array.tabulate (n + 1, fn j => j),
+                 Array.array (n + 1, 0))
     end
 
   fun levenshtein args = editDistance false args
